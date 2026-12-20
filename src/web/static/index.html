@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Biley Top-10 Highlights Radar</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://player.twitch.tv/js/embed/v1.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">CS2</span>
+      <div>
+        <h1>BILEY TOP-10 <span class="accent">RADAR</span></h1>
+        <div class="subtitle">FACEIT Demos + Twitch VOD + HLAE Pipeline</div>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button id="langBtnRu" class="lang-btn" data-lang="ru">RU</button>
+        <button id="langBtnEn" class="lang-btn" data-lang="en">EN</button>
+      </div>
+
+      <select id="monthSelect" class="select-pill" data-i18n-title="month_title"></select>
+
+      <button id="btnManualQueue" class="btn btn-warn hidden" data-i18n-title="manual_queue_title">
+        <span data-i18n="manual_queue_btn">📥 Ждут демки:</span> <span id="manualQueueCount">0</span>
+      </button>
+
+      <button id="btnSyncTwitch" class="btn btn-ghost" data-i18n="btn_sync_twitch">↻ Twitch VOD/Clips</button>
+      <button id="btnSyncFaceit" class="btn btn-ghost" data-i18n="btn_sync_faceit">↻ FACEIT</button>
+      <button id="btnParseInbox" class="btn btn-ghost" data-i18n="btn_parse_inbox">⚡ Парсить Inbox</button>
+      <button id="btnRescore" class="btn btn-ghost" data-i18n="btn_rescore" data-i18n-title="btn_rescore_title">⚖ Пересчитать</button>
+      <button id="btnPrune" class="btn btn-ghost" data-i18n="btn_prune" data-i18n-title="btn_prune_title">🧹 Очистить .dem</button>
+    </div>
+  </header>
+
+  <section class="stats-strip" id="statsStrip">
+    <div class="stat-pill">
+      <span data-i18n="st_matches">Матчей:</span> <b id="stMatches">0</b> (<span id="stMk">0</span> <span data-i18n="st_with_3k">с 3K+</span>)
+    </div>
+    <div class="stat-pill">
+      <span data-i18n="st_parsed">Разобрано демок:</span> <b id="stParsed">0</b>
+    </div>
+    <div class="stat-pill">
+      <span data-i18n="st_candidates">Кандидатов:</span> <b id="stHl">0</b> (<span class="ok-text" id="stVod">0</span> VOD / <span class="muted-text" id="stOff">0</span> Off-stream)
+    </div>
+    <div class="stat-pill">
+      <span data-i18n="st_twitch_db">Twitch база:</span> <b id="stVods">0</b> VOD · <b id="stClips">0</b> Clips
+    </div>
+    <div class="stat-pill hidden" id="apiKeyWarn">
+      <span class="warn-text" data-i18n="warn_no_api_key">⚠ FACEIT_API_KEY не задан (.env)</span>
+    </div>
+  </section>
+
+  <!-- Live job progress banner -->
+  <section id="jobBanner" class="job-banner hidden">
+    <div class="job-header">
+      <span id="jobTitle">...</span>
+      <button id="btnCloseJob" class="btn-icon">✕</button>
+    </div>
+    <pre id="jobLogs" class="job-logs"></pre>
+  </section>
+
+  <main class="workspace">
+    <!-- Left column: Filters + Candidate Feed -->
+    <section class="feed-col">
+      <div class="filter-bar">
+        <select id="filterMap" class="select-sm"></select>
+        <select id="filterCategory" class="select-sm">
+          <option value="all" data-i18n="filter_all_types">Все типы</option>
+          <option value="5K">5K (ACE)</option>
+          <option value="4K">4K</option>
+          <option value="3K">3K</option>
+          <option value="TRICKSHOT">TRICKSHOT (1K-2K)</option>
+        </select>
+        <select id="filterVod" class="select-sm">
+          <option value="all" data-i18n="filter_vod_all">VOD + Off-stream</option>
+          <option value="vod" data-i18n="filter_vod_only">Только с Twitch VOD ✓</option>
+          <option value="offstream" data-i18n="filter_offstream_only">Только Off-stream</option>
+        </select>
+        <select id="filterWeapon" class="select-sm"></select>
+        <select id="filterLimit" class="select-sm">
+          <option value="30" selected data-i18n="limit_30">Топ-30</option>
+          <option value="50" data-i18n="limit_50">Топ-50</option>
+          <option value="150" data-i18n="limit_150">Топ-150</option>
+        </select>
+      </div>
+
+      <div id="highlightsList" class="highlights-list"></div>
+    </section>
+
+    <!-- Center column: Video Preview + Trim + Breakdown + HLAE Inspector -->
+    <section class="inspector-col" id="inspectorCol">
+      <div id="inspectorEmpty" class="empty-state">
+        <div class="empty-icon">🎯</div>
+        <h3 data-i18n="insp_empty_title">Выбери хайлайт слева</h3>
+        <p data-i18n="insp_empty_desc">Откроется встроенный Twitch VOD плеер ровно на нужной секунде, разбивка баллов, подстройка таймкодов и тики для HLAE.</p>
+      </div>
+
+      <div id="inspectorContent" class="inspector-content hidden">
+        <div class="inspector-head">
+          <div>
+            <div class="insp-title-row">
+              <span id="inspCat" class="cat-badge">4K</span>
+              <h2 id="inspTitle">Anubis · Round 14</h2>
+              <span id="inspScore" class="score-big">92.4</span>
+            </div>
+            <div id="inspMeta" class="insp-meta"></div>
+          </div>
+          <div class="insp-head-actions">
+            <button id="btnInspToggleSelect" class="btn btn-primary">+ Top-10</button>
+          </div>
+        </div>
+
+        <!-- Twitch Player Area -->
+        <div class="player-box">
+          <div id="twitchPlayerMount" class="twitch-mount"></div>
+          <div id="offstreamNotice" class="offstream-notice hidden">
+            <div data-i18n="offstream_title">📴 Off-stream матч — совпадений с Twitch VOD не найдено.</div>
+            <div class="muted-text" data-i18n="offstream_desc">Можно снять геймплей целиком из .dem файла через HLAE — тики указаны ниже.</div>
+          </div>
+        </div>
+
+        <!-- External quick links -->
+        <div class="links-row">
+          <a id="linkTwitchVod" class="link-btn hidden" target="_blank" rel="noopener" data-i18n="link_open_vod">↗ Открыть Twitch VOD (?t=)</a>
+          <a id="linkTwitchClip" class="link-btn link-purple hidden" target="_blank" rel="noopener">📎 Twitch Clip</a>
+          <a id="linkFaceitMatch" class="link-btn hidden" target="_blank" rel="noopener" data-i18n="link_faceit">🎮 Комната FACEIT</a>
+          <button id="btnSeekStart" class="btn btn-sm btn-ghost hidden" data-i18n="btn_seek_start">▶ Перемотать на старт</button>
+        </div>
+
+        <!-- Trim controls -->
+        <div id="trimBox" class="panel-card hidden">
+          <div class="panel-title">
+            <span data-i18n="trim_title">✂ Подстройка вырезки Twitch VOD</span>
+            <span id="trimDelayInfo" class="muted-text"></span>
+          </div>
+          <div class="trim-grid">
+            <div class="trim-group">
+              <label data-i18n="trim_start_label">Старт (мм:сс)</label>
+              <div class="trim-row">
+                <input id="inputStartTime" type="text" class="time-input" placeholder="00:00" />
+                <button class="btn btn-xs" data-nudge="start" data-delta="-10" data-i18n="nudge_m10">-10с</button>
+                <button class="btn btn-xs" data-nudge="start" data-delta="-5" data-i18n="nudge_m5">-5с</button>
+                <button class="btn btn-xs" data-nudge="start" data-delta="5" data-i18n="nudge_p5">+5с</button>
+                <button class="btn btn-xs" data-nudge="start" data-delta="10" data-i18n="nudge_p10">+10с</button>
+                <button id="btnGrabStart" class="btn btn-xs btn-accent" data-i18n="btn_from_player" data-i18n-title="btn_from_player_title">⏱ Из плеера</button>
+              </div>
+            </div>
+            <div class="trim-group">
+              <label data-i18n="trim_end_label">Конец (мм:сс)</label>
+              <div class="trim-row">
+                <input id="inputEndTime" type="text" class="time-input" placeholder="00:00" />
+                <button class="btn btn-xs" data-nudge="end" data-delta="-10" data-i18n="nudge_m10">-10с</button>
+                <button class="btn btn-xs" data-nudge="end" data-delta="-5" data-i18n="nudge_m5">-5с</button>
+                <button class="btn btn-xs" data-nudge="end" data-delta="5" data-i18n="nudge_p5">+5с</button>
+                <button class="btn btn-xs" data-nudge="end" data-delta="10" data-i18n="nudge_p10">+10с</button>
+                <button id="btnGrabEnd" class="btn btn-xs btn-accent" data-i18n="btn_from_player" data-i18n-title="btn_from_player_title">⏱ Из плеера</button>
+              </div>
+            </div>
+          </div>
+          <div class="trim-footer">
+            <span id="trimDurationLabel" class="muted-text">—</span>
+            <div class="trim-actions">
+              <button id="btnResetTrim" class="btn btn-sm btn-ghost" data-i18n="btn_reset_auto">Сбросить авто</button>
+              <button id="btnSaveTrim" class="btn btn-sm btn-primary" data-i18n="btn_save_trim">💾 Сохранить таймкоды</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Score breakdown -->
+        <div class="panel-card">
+          <div class="panel-title">
+            <span data-i18n="brk_title">📊 Разбивка оценки</span>
+            <span class="muted-text" data-i18n="brk_subtitle">настраивается в scoring.yaml</span>
+          </div>
+          <div id="breakdownBars" class="breakdown-bars"></div>
+        </div>
+
+        <!-- Per-kill timeline & HLAE ticks -->
+        <div class="panel-card">
+          <div class="panel-title">
+            <span data-i18n="hlae_title">🎬 Хронология киллов и HLAE тики</span>
+            <button id="btnCopyHlae" class="btn btn-xs btn-ghost" data-i18n="btn_copy_hlae">📋 Копировать demo_gototick</button>
+          </div>
+          <div id="killsTimeline" class="kills-timeline"></div>
+          <pre id="hlaeSnippet" class="hlae-snippet"></pre>
+        </div>
+
+        <!-- Editor note -->
+        <div class="panel-card">
+          <div class="panel-title"><span data-i18n="note_title">📝 Заметка монтажёра (попадёт в manifest.json)</span></div>
+          <div class="note-row">
+            <input id="inputEditorNote" type="text" class="note-input" data-i18n-placeholder="note_placeholder" />
+            <button id="btnSaveNote" class="btn btn-sm btn-ghost" data-i18n="btn_save_note">Сохранить</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right sticky column: Selected Top-10 tray -->
+    <aside class="selection-col">
+      <div class="selection-header">
+        <div>
+          <h3><span data-i18n="sel_title">🏆 Финальный Топ</span> (<span id="selCount">0</span>/10)</h3>
+          <div class="subtitle" data-i18n="sel_subtitle">#1 = лучший; экспорт нумерует 10 → 01</div>
+        </div>
+      </div>
+
+      <div id="selectionList" class="selection-list"></div>
+
+      <div class="export-box">
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkOverwriteExport" />
+          <span data-i18n="chk_overwrite">Перезаписывать скачанные файлы</span>
+        </label>
+        <button id="btnExportTop" class="btn btn-primary btn-block" disabled data-i18n="btn_export">
+          ⬇ Скачать выбранные (Twitch 1080p60 + .dem + HLAE)
+        </button>
+        <div id="exportPathHint" class="export-hint"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Manual Demos Queue Modal -->
+  <div id="manualModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 data-i18n="modal_title">📥 Матчи с 3K+, ожидающие .dem файлы</h3>
+        <button id="btnCloseModal" class="btn-icon">✕</button>
+      </div>
+      <p class="modal-desc">
+        <span data-i18n="modal_desc">Пока FACEIT Downloads API не одобрен, скачай демки (кнопка Watch Demo) со страниц ниже и положи файлы в:</span>
+        <code id="inboxPathCode"></code>
+      </p>
+      <div id="manualQueueTable" class="manual-table"></div>
+      <div class="modal-foot">
+        <button id="btnModalParse" class="btn btn-primary" data-i18n="modal_btn_parse">⚡ Просканировать demos_inbox/ и распарсить</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

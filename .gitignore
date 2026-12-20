@@ -1,0 +1,32 @@
+# Secrets & local env
+.env
+.env*
+!.env.example
+
+# Local SQLite database, demo caches, and exported videos
+data/
+exports/
+
+# Python virtualenvs & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Raw media & demo binaries
+*.db
+*.db-wal
+*.db-shm
+*.dem
+*.dem.zst
+*.dem.gz
+*.mp4
+*.mkv
+
+# OS / IDE clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

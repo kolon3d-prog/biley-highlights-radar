@@ -1,0 +1,54 @@
+# Biley Monthly Top-10 Highlights Pipeline — Main Configuration
+
+faceit:
+  # List of FACEIT nicknames to track (you can add alt/smurf accounts here)
+  nicknames:
+    - "Biley-iwnl-"
+  game: "cs2"
+  # Number of full calendar months to fetch (2 = current month + entire previous month from day 1)
+  lookback_months: 2
+  # Fallback rolling days window (used if lookback_months is 0 or overridden via --days)
+  lookback_days: 62
+  # Max matches to inspect per sync (FACEIT paginates in batches of 100)
+  max_matches_per_sync: 300
+  # auto = try Downloads API first, fall back to matchroom links + demos_inbox on 403
+  downloads_api_mode: "auto"  # auto | force | off
+
+twitch:
+  channel: "bileyiwnl"
+  # Viewer Twitch Clips range to index (7d | 30d | all)
+  clips_range: "30d"
+  # Default clip padding before first kill / after last kill (seconds, covers stream delay & reaction)
+  buffer_before_s: 25
+  buffer_after_s: 25
+  # Matching window for viewer Twitch Clips around the highlight
+  clip_match_before_s: 30
+  clip_match_after_s: 180
+  # yt-dlp format selector for VOD downloads
+  video_format: "bestvideo[height<=1080][fps<=60]+bestaudio/best[height<=1080]/best"
+  # Auto-detect stream delay advertised in VOD titles (e.g. "15s DELAY")
+  detect_title_delay: true
+
+parser:
+  # Also capture rare 1K-2K trickshots inside downloaded demos (collaterals, jumping noscopes, knife/Zeus)
+  include_rare_trickshots: true
+  # Pre-kill window for 3D flick measurement (milliseconds)
+  flick_window_ms: 250
+  # Minimum angle and peak angular velocity to qualify as a flick kill
+  flick_min_angle_deg: 12.0
+  flick_min_speed_deg_s: 140.0
+
+storage:
+  db_path: "data/highlights.db"
+  demos_inbox_dir: "data/demos_inbox"
+  demos_cache_dir: "data/demos_cache"
+  exports_dir: "exports"
+  # Number of top candidates per month whose .dem.zst files are protected during pruning
+  keep_top_demos_per_month: 30
+
+dashboard:
+  host: "127.0.0.1"
+  port: 8765
+  default_top_limit: 30
+  # Default UI language: "en" or "ru" (can also be toggled live in the dashboard top bar or via ?lang=ru)
+  language: "en"
